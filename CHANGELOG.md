@@ -50,3 +50,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 - `service-access` gets `DATABASE_MIGRATION_URL`, so it can apply its
   migrations at startup like `service-identity`.
+- dev: ServiceMonitors of access, workflow, inventory and production are off
+  until kube-prometheus-stack is installed, like gateway and identity; the
+  missing CRD would fail their Helm install.
