@@ -48,6 +48,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 - dev: ServiceMonitors are on again for gateway and all services;
   kube-prometheus-stack, Loki and Alloy are installed in `monitoring`.
+- Grafana dashboard `CompanyCentral` in `monitoring/dashboards/`; the Loki
+  datasource has the fixed UID `loki` so the dashboard can reference it.
 
 ### Fixed
 
