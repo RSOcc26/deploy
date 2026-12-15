@@ -45,3 +45,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   `OIDC_JWKS_URL`) and the web (`OIDC_AUTHORITY`, `OIDC_CLIENT_ID`).
 - Compose: `web` proxies `/api` to the gateway (`GATEWAY_URL`), so the app on
   `localhost:8081` works like behind the Ingress.
+
+### Fixed
+
+- `service-access` gets `DATABASE_MIGRATION_URL`, so it can apply its
+  migrations at startup like `service-identity`.
+- dev: ServiceMonitors of access, workflow, inventory and production are off
+  until kube-prometheus-stack is installed, like gateway and identity; the
+  missing CRD would fail their Helm install.
