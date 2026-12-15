@@ -1,6 +1,7 @@
 # Monitoring and logging
 
-> **Status:** values prepared and rendered with `helm template`; not installed yet.
+> **Status:** installed in `monitoring` on the dev cluster (2026-12-15). Dev
+> ServiceMonitors are on.
 
 | Component | Chart | Values |
 |---|---|---|
