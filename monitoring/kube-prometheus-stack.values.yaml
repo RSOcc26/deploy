@@ -32,6 +32,7 @@ grafana:
     passwordKey: admin-password
   additionalDataSources:
     - name: Loki
+      uid: loki
       type: loki
       url: http://loki-gateway.monitoring.svc
       access: proxy

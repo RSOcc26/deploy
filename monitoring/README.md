@@ -35,8 +35,24 @@ Grafana is not exposed publicly; use
 - JSON logs on stdout with `level`, `service`, `tenantId`, `correlationId`.
   Only `level` becomes a Loki label; search the rest with LogQL `| json`.
 
+## Dashboard
+
+[`dashboards/companycentral.json`](dashboards/companycentral.json): requests,
+5xx and p95 latency per service (from the gateway's metrics, which see all
+`/api` traffic), memory per pod, targets up, warning and error logs, and the
+logs of one request across services (set *Request ID*). Grafana's sidecar
+loads it from a labelled ConfigMap:
+
+```sh
+kubectl -n monitoring create configmap dashboard-companycentral \
+  --from-file=monitoring/dashboards/companycentral.json --dry-run=client -o yaml |
+  kubectl label --local -f - grafana_dashboard=1 -o yaml | kubectl apply -f -
+```
+
+Prometheus renames the gateway's `service` label to `exported_service`
+(the target's own `service` label wins), so queries group by that.
+
 ## Planned
 
-- Dashboards per service (request rate, errors, latency, outbox backlog,
-  consumer lag) committed as JSON.
+- Outbox backlog and consumer lag panels (need metrics in the services).
 - Alert rules once there is somewhere to send alerts.
