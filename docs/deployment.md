@@ -1,7 +1,10 @@
 # Deployment
 
-> **Status:** documented and statically validated; not yet run end to end.
-> Service images do not exist yet, and no cluster has been provisioned.
+> **Status:** CI publishes `ghcr.io/rsocc26/<repo>` images on every merge to
+> `main`. dev runs on the AKS cluster `rso-cluster` in `rso-rg`
+> ([ADR-0004](https://github.com/RSOcc26/.github/blob/main/docs/adr/0004-cloud-provider.md), [terraform/README.md](../terraform/README.md)), which is
+> **started on demand** to save credits: see
+> [Running dev on demand](#running-dev-on-demand-aks).
 
 Background: [architecture §8](https://github.com/RSOcc26/.github/blob/main/docs/architecture.md#8-deployment).
 
@@ -130,6 +133,72 @@ because they cost money.
 6. **Verify:** `kubectl -n companycentral-dev get pods`, then open
    `https://<host>/` and `https://<host>/api/...`.
 
+### Running dev on demand (AKS)
+
+The cluster is stopped most of the time (student credits, ADR-0004). While it
+is stopped, merges still publish images, but **nothing is deployed**: the
+`deploy-dev / Deploy to dev` job of each service's CI run finds the cluster
+stopped, skips its `Helm upgrade` step and still shows green (with a warning).
+A green job is therefore not proof of a deployment; open the run and check
+that `Helm upgrade` ran.
+
+Tools: `az`, `kubectl` and `helm` v4 (`--rollback-on-failure` is a Helm 4 flag).
+
+1. **Sign in and start the cluster** (billing runs until it is stopped):
+
+   ```sh
+   az login
+   az account show --query name -o tsv      # the student subscription
+   az aks start -g rso-rg -n rso-cluster    # about 5-10 minutes
+   az aks show -g rso-rg -n rso-cluster --query powerState.code -o tsv   # Running
+   az aks get-credentials -g rso-rg -n rso-cluster
+   kubectl get pods -n companycentral-dev   # wait until PostgreSQL, Kafka and Keycloak are Running
+   ```
+
+2. **Deploy the latest images.** Either re-run the deploy job of each
+   service's latest `main` run, which deploys exactly the image CI published
+   (`sha-<commit>`); `service-identity` goes first because it applies its
+   database migrations on startup:
+
+   ```sh
+   for r in service-identity gateway web; do
+     run=$(gh run list -R RSOcc26/$r -b main -w CI -L 1 --json databaseId -q '.[0].databaseId')
+     job=$(gh run view $run -R RSOcc26/$r --json jobs -q '.jobs[]|select(.name=="deploy-dev / Deploy to dev")|.databaseId')
+     gh run rerun $run -R RSOcc26/$r --job $job && sleep 5
+     gh run watch $(gh run list -R RSOcc26/$r -b main -w CI -L 1 --json databaseId -q '.[0].databaseId') -R RSOcc26/$r
+   done
+   ```
+
+   or run the same Helm upgrade by hand from this repository, with sibling
+   checkouts of the service repositories:
+
+   ```sh
+   for r in service-identity gateway web; do
+     sha=$(git -C ../$r rev-parse origin/main)
+     helm upgrade --install $r helm/charts/service -n companycentral-dev \
+       -f helm/values/common/$r.yaml -f helm/values/dev/$r.yaml \
+       --set image.tag=sha-$sha --wait --timeout 5m --rollback-on-failure
+   done
+   ```
+
+   Only these workloads deploy from CI so far. The platform, Keycloak, the
+   other services and the edge are deployed with `scripts/deploy.sh dev` (see
+   above); if `helm list` shows them missing, run that first.
+
+3. **Verify:**
+
+   ```sh
+   helm list -n companycentral-dev          # new revision per release
+   kubectl get pods -n companycentral-dev
+   kubectl logs -n companycentral-dev deploy/service-identity | grep -i migrat
+   ```
+
+4. **Stop the cluster** when done:
+
+   ```sh
+   az aks stop -g rso-rg -n rso-cluster
+   ```
+
 ### Releasing to production
 
 1. A service merges to `main`; CI publishes `ghcr.io/rsocc26/<repo>:sha-<sha>`.
@@ -157,6 +226,7 @@ a `ServiceMonitor` per workload when `metrics.serviceMonitor.enabled` is true
 | Stage | Where | Status |
 |---|---|---|
 | Lint, test, build | `RSOcc26/.github` reusable CI | in place |
-| Image build and push to GHCR | `RSOcc26/.github` reusable publish workflow | available; repositories add it with their `Dockerfile` |
+| Image build and push to GHCR | `RSOcc26/.github` reusable publish workflow, on merge to `main` | in place (service-identity, gateway, web) |
 | Chart lint and render | this repository's `validate` workflow | in place |
-| Helm deploy | workflow in this repository, triggered by merged tag bumps | planned (needs a cluster and credentials) |
+| Helm deploy to dev | `RSOcc26/.github` reusable deploy workflow, after publish (Azure sign-in via GitHub OIDC) | in place; skipped while the cluster is stopped |
+| Helm deploy to prod | workflow in this repository, triggered by merged tag bumps | planned |
