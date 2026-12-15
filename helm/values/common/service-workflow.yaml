@@ -20,6 +20,10 @@ secretEnv:
   DATABASE_URL:
     secretName: workflow-database
     key: url
+  # The service migrates itself at startup as the migration role
+  DATABASE_MIGRATION_URL:
+    secretName: workflow-database
+    key: migration-url
   KAFKA_PASSWORD:
     secretName: kafka-workflow
     key: password

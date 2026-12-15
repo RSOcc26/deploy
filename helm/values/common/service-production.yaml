@@ -21,6 +21,10 @@ secretEnv:
   DATABASE_URL:
     secretName: production-database
     key: url
+  # The service migrates itself at startup as the migration role
+  DATABASE_MIGRATION_URL:
+    secretName: production-database
+    key: migration-url
   KAFKA_PASSWORD:
     secretName: kafka-production
     key: password
