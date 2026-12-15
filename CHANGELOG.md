@@ -46,6 +46,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Compose: `web` proxies `/api` to the gateway (`GATEWAY_URL`), so the app on
   `localhost:8081` works like behind the Ingress.
 
+- dev: ServiceMonitors are on again for gateway and all services;
+  kube-prometheus-stack, Loki and Alloy are installed in `monitoring`.
+
 ### Fixed
 
 - `service-access` gets `DATABASE_MIGRATION_URL`, so it can apply its
